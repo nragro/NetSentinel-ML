@@ -1,0 +1,16 @@
+[
+  "flow_duration",
+  "total_fwd_packets",
+  "total_bwd_packets",
+  "total_bytes",
+  "mean_packet_size",
+  "std_packet_size",
+  "min_iat",
+  "max_iat",
+  "mean_iat",
+  "syn_flag_count",
+  "ack_flag_count",
+  "rst_flag_count",
+  "dst_port",
+  "bytes_per_second"
+]

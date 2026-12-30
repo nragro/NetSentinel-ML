@@ -1,0 +1,64 @@
+{
+  "created_at": "2026-12-30T05:51:09.561054+00:00",
+  "data_source": "Synthetic fallback (12000 flows)",
+  "classes": [
+    "Benign",
+    "PortScan",
+    "DDoS",
+    "BruteForce"
+  ],
+  "feature_columns": [
+    "flow_duration",
+    "total_fwd_packets",
+    "total_bwd_packets",
+    "total_bytes",
+    "mean_packet_size",
+    "std_packet_size",
+    "min_iat",
+    "max_iat",
+    "mean_iat",
+    "syn_flag_count",
+    "ack_flag_count",
+    "rst_flag_count",
+    "dst_port",
+    "bytes_per_second"
+  ],
+  "iso_score_bounds": {
+    "p01": -0.10041481708500001,
+    "p05": 0.016842966478069283,
+    "p50": 0.12105090650303083,
+    "p95": 0.16892223019589422,
+    "min": -0.13567089014534361,
+    "max": 0.18134983626392293
+  },
+  "benign_feature_medians": {
+    "flow_duration": 2.52894,
+    "total_fwd_packets": 22.0,
+    "total_bwd_packets": 23.0,
+    "total_bytes": 21518.389164,
+    "mean_packet_size": 553.047701,
+    "std_packet_size": 175.130152,
+    "min_iat": 0.01712,
+    "max_iat": 0.143702,
+    "mean_iat": 0.057504,
+    "syn_flag_count": 1.0,
+    "ack_flag_count": 45.0,
+    "rst_flag_count": 0.0,
+    "dst_port": 443.0,
+    "bytes_per_second": 9103.463693
+  },
+  "metrics": {
+    "precision_weighted": 0.9996,
+    "recall_weighted": 0.9996,
+    "f1_weighted": 0.9996,
+    "f1_macro": 0.9994,
+    "roc_auc_weighted": 1.0,
+    "lgbm_train_seconds": 1.462,
+    "iso_train_seconds": 0.547,
+    "latency_per_1000_rows_ms": 54.99,
+    "estimated_flows_per_sec": 18184.7
+  },
+  "train_samples": 9600,
+  "test_samples": 2400,
+  "benign_train_samples": 5760
+}
