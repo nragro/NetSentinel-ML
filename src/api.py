@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import asyncio
 import ctypes
+import json
+import logging
 import platform
 import threading
 from pathlib import Path
@@ -34,9 +36,15 @@ from src.capture import (
     list_windows_interfaces,
 )
 from src.features import PROJECT_ROOT
-from src.inference import AlertDatabase, DEFAULT_DB_PATH, DEFAULT_MODELS_DIR, ThreatDetector
+from src.inference import (
+    DEFAULT_DB_PATH,
+    DEFAULT_MODELS_DIR,
+    AlertDatabase,
+    ThreatDetector,
+)
 
 SAMPLE_PCAP_DIR = PROJECT_ROOT / "data" / "sample_pcaps"
+logger = logging.getLogger(__name__)
 
 
 def get_process_memory_mb() -> float:
@@ -72,7 +80,7 @@ def get_process_memory_mb() -> float:
             handle = kernel32.GetCurrentProcess()
             if kernel32.K32GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb):
                 return round(counters.WorkingSetSize / (1024.0 * 1024.0), 1)
-        except Exception:
+        except (OSError, AttributeError, ValueError):
             return 0.0
     try:
         import resource
@@ -81,7 +89,7 @@ def get_process_memory_mb() -> float:
         # macOS reports bytes; Linux reports kilobytes.
         divisor = (1024.0 * 1024.0) if platform.system() == "Darwin" else 1024.0
         return round(rss / divisor, 1)
-    except Exception:
+    except (ImportError, OSError, AttributeError):
         return 0.0
 
 
@@ -244,9 +252,9 @@ class SentinelController:
     def _safe_replay_entry(self, pcap_path: Path, speed: float) -> None:
         try:
             self._run_replay_worker(pcap_path, speed)
-        except Exception:
+        except (OSError, RuntimeError, ValueError) as exc:
             # Error already recorded in self.last_error.
-            pass
+            logger.debug("PCAP replay failed: %s", exc)
 
     def start_live_capture(
         self,
@@ -277,7 +285,7 @@ class SentinelController:
                     stop_event=self._stop_event,
                     bpf_filter=bpf_filter,
                 )
-            except Exception as exc:
+            except (OSError, RuntimeError, ValueError) as exc:
                 with self._lock:
                     self.last_error = str(exc)
             finally:
@@ -309,12 +317,10 @@ class SentinelController:
         else:
             meta_file = self.models_dir / "model_metadata.json"
             if meta_file.exists():
-                import json
-
                 try:
                     with meta_file.open("r", encoding="utf-8") as fh:
                         model_meta = json.load(fh).get("metrics", {})
-                except Exception:
+                except (OSError, json.JSONDecodeError):
                     model_meta = {}
 
         return {
@@ -520,5 +526,5 @@ async def websocket_alerts(websocket: WebSocket) -> None:
             await asyncio.sleep(1.0)
     except WebSocketDisconnect:
         return
-    except Exception:
+    except (OSError, RuntimeError):
         return

@@ -33,7 +33,12 @@ from src.capture import (
     is_npcap_available,
     list_windows_interfaces,
 )
-from src.inference import AlertDatabase, DEFAULT_DB_PATH, DEFAULT_MODELS_DIR, ThreatDetector
+from src.inference import (
+    DEFAULT_DB_PATH,
+    DEFAULT_MODELS_DIR,
+    AlertDatabase,
+    ThreatDetector,
+)
 
 DEFAULT_API_URL = os.getenv("NETSENTINEL_API_URL", "http://127.0.0.1:8000")
 SAMPLE_PCAP_DIR = PROJECT_ROOT / "data" / "sample_pcaps"
@@ -145,7 +150,7 @@ def _api_get(api_url: str, endpoint: str, params: dict[str, Any] | None = None, 
         resp = httpx.get(f"{api_url.rstrip('/')}{endpoint}", params=params, timeout=timeout)
         if resp.status_code == 200:
             return resp.json()
-    except Exception:
+    except (httpx.HTTPError, ValueError):
         return None
     return None
 
@@ -155,7 +160,7 @@ def _api_post(api_url: str, endpoint: str, payload: dict[str, Any] | None = None
         resp = httpx.post(f"{api_url.rstrip('/')}{endpoint}", json=payload or {}, timeout=timeout)
         data = resp.json() if resp.content else {}
         return (resp.status_code < 400), data
-    except Exception as exc:
+    except (httpx.HTTPError, ValueError) as exc:
         return False, {"detail": str(exc)}
 
 
@@ -163,7 +168,7 @@ def _api_delete(api_url: str, endpoint: str, timeout: float = 2.0) -> bool:
     try:
         resp = httpx.delete(f"{api_url.rstrip('/')}{endpoint}", timeout=timeout)
         return resp.status_code < 400
-    except Exception:
+    except (httpx.HTTPError, ValueError):
         return False
 
 
@@ -182,7 +187,7 @@ def _load_model_metrics() -> dict[str, Any]:
     try:
         with meta_path.open("r", encoding="utf-8") as fh:
             return json.load(fh).get("metrics", {})
-    except Exception:
+    except (OSError, json.JSONDecodeError):
         return {}
 
 
@@ -422,7 +427,7 @@ def main() -> None:
                     out = generate_sample_pcap(DEFAULT_SAMPLE_PCAP)
                     st.success(f"Created {out.name}")
                     st.rerun()
-                except Exception as exc:
+                except (OSError, ImportError, RuntimeError, ValueError) as exc:
                     st.error(f"Could not generate sample PCAP: {exc}")
 
             selected_pcap = (

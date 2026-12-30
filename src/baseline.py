@@ -12,7 +12,7 @@ import argparse
 import json
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -90,8 +90,8 @@ class BaselineCalibrator:
         p01, p05, p50, p95, p99 = np.percentile(scores, [1, 5, 50, 95, 99])
 
         profile = {
-            "created_at": datetime.now(timezone.utc).isoformat(),
-            "sample_count": int(len(X)),
+            "created_at": datetime.now(UTC).isoformat(),
+            "sample_count": len(X),
             "feature_columns": self.feature_columns,
             "feature_stats": stats,
             "iso_score_bounds": {

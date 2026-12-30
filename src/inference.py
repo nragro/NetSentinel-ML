@@ -12,7 +12,7 @@ import json
 import sqlite3
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -192,7 +192,7 @@ class AlertDatabase:
             self._set_meta(conn, "total_flows", str(prev_flows + len(flow_events)))
             self._set_meta(conn, "total_packets", str(prev_pkts + computed_pkts))
             self._set_meta(conn, "last_mode", source_mode)
-            self._set_meta(conn, "last_updated", datetime.now(timezone.utc).isoformat())
+            self._set_meta(conn, "last_updated", datetime.now(UTC).isoformat())
 
     def get_alerts(
         self,
@@ -397,7 +397,7 @@ class ThreatDetector:
                 with local_base_path.open("r", encoding="utf-8") as fh:
                     local_profile = json.load(fh)
                 self.local_iso_bounds = dict(local_profile.get("iso_score_bounds", {}))
-            except Exception:
+            except (OSError, json.JSONDecodeError, ValueError):
                 self.local_iso_bounds = {}
 
         self._explainer: shap.TreeExplainer | None = None
@@ -553,7 +553,7 @@ class ThreatDetector:
             pos: (r, d) for pos, r, d in zip(flagged_positions, reasons_list, details_list)
         }
 
-        now_iso = datetime.now(timezone.utc).isoformat()
+        now_iso = datetime.now(UTC).isoformat()
         results: list[dict[str, Any]] = []
         alerts_to_persist: list[dict[str, Any]] = []
 

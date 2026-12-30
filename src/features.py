@@ -11,9 +11,10 @@ import json
 import math
 import time
 from collections import OrderedDict
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -126,10 +127,8 @@ class FlowState:
             # Guard against slightly out-of-order packets in capture replay.
             iat = max(0.0, pkt.timestamp - self.last_time)
             self.iats.append(iat)
-            if pkt.timestamp < self.start_time:
-                self.start_time = pkt.timestamp
-            if pkt.timestamp > self.last_time:
-                self.last_time = pkt.timestamp
+            self.start_time = min(self.start_time, pkt.timestamp)
+            self.last_time = max(self.last_time, pkt.timestamp)
         else:
             self.start_time = pkt.timestamp
             self.last_time = pkt.timestamp
@@ -309,7 +308,7 @@ def parse_packet(packet: Any) -> PacketRecord | None:
             protocol = 17
 
         ts = float(getattr(packet, "time", time.time()))
-        length = int(len(packet))
+        length = len(packet)
         return PacketRecord(
             timestamp=ts,
             src_ip=src_ip,
@@ -322,7 +321,7 @@ def parse_packet(packet: Any) -> PacketRecord | None:
             ack=ack,
             rst=rst,
         )
-    except Exception:
+    except (AttributeError, TypeError, ValueError, KeyError, IndexError):
         return None
 
 
@@ -402,11 +401,10 @@ class FlowAggregator:
         )
 
         flow = self._active_flows.get(key)
-        if flow is not None:
-            # Close flow if the packet lands past the flow's window boundary.
-            if (record.timestamp - flow.start_time) >= self.window_seconds:
-                emitted.append(self._finalize_key(key))
-                flow = None
+        # Close flow if the packet lands past the flow's window boundary.
+        if flow is not None and (record.timestamp - flow.start_time) >= self.window_seconds:
+            emitted.append(self._finalize_key(key))
+            flow = None
 
         if flow is None:
             while len(self._active_flows) >= self.max_active_flows:

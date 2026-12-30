@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import importlib
+import logging
 import platform
 import random
 import threading
@@ -19,9 +21,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from src.features import FlowAggregator, PROJECT_ROOT
+from src.features import PROJECT_ROOT, FlowAggregator
 
 DEFAULT_SAMPLE_PCAP = PROJECT_ROOT / "data" / "sample_pcaps" / "sample_traffic.pcap"
+logger = logging.getLogger(__name__)
 
 FlowCallback = Callable[[list[dict[str, Any]]], Any]
 
@@ -31,7 +34,7 @@ def is_admin() -> bool:
     if platform.system() == "Windows":
         try:
             return bool(ctypes.windll.shell32.IsUserAnAdmin())
-        except Exception:
+        except (OSError, AttributeError):
             return False
     try:
         import os
@@ -82,8 +85,8 @@ def list_windows_interfaces() -> list[dict[str, Any]]:
                 )
             if interfaces:
                 return interfaces
-        except Exception:
-            pass
+        except (ImportError, OSError, RuntimeError, ValueError) as exc:
+            logger.debug("Windows interface enumeration unavailable: %s", exc)
 
     try:
         from scapy.all import get_if_list
@@ -100,8 +103,8 @@ def list_windows_interfaces() -> list[dict[str, Any]]:
                     "is_loopback": name.lower() in {"lo", "lo0"} or "loopback" in name.lower(),
                 }
             )
-    except Exception:
-        pass
+    except (ImportError, OSError, RuntimeError, ValueError) as exc:
+        logger.debug("Fallback interface enumeration unavailable: %s", exc)
     return interfaces
 
 
@@ -397,9 +400,8 @@ class PacketEngine:
         try:
             # Register link-layer and IP/TCP/UDP dissectors explicitly so PcapReader
             # decodes packets cleanly even in a fresh process with no prior scapy.all import.
-            import scapy.layers.inet  # noqa: F401
-            import scapy.layers.inet6  # noqa: F401
-            import scapy.layers.l2  # noqa: F401
+            for mod_name in ("scapy.layers.inet", "scapy.layers.inet6", "scapy.layers.l2"):
+                importlib.import_module(mod_name)
             from scapy.utils import PcapReader
         except Exception as exc:
             raise RuntimeError(f"Failed to import Scapy PcapReader: {exc}") from exc

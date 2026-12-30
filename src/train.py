@@ -15,7 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -105,7 +105,7 @@ def load_csv_dataset(raw_dir: Path = RAW_DATA_DIR, max_rows: int = 200_000) -> t
     for csv_path in csv_files:
         try:
             raw_df = pd.read_csv(csv_path, low_memory=False)
-        except Exception as exc:
+        except (OSError, pd.errors.ParserError, pd.errors.EmptyDataError, UnicodeDecodeError, ValueError) as exc:
             print(f"[train] Skipping unreadable CSV {csv_path.name}: {exc}")
             continue
 
@@ -400,7 +400,7 @@ def _compute_shap_summary(
     return {
         "global_mean_abs_shap": global_sorted,
         "per_class_mean_abs_shap": per_class,
-        "sample_size": int(len(X_sample)),
+        "sample_size": len(X_sample),
     }
 
 
@@ -490,7 +490,7 @@ def train_models(
             roc_auc = float(roc_auc_score(y_test, y_proba, multi_class="ovr", average="weighted"))
         else:
             roc_auc = float(roc_auc_score(y_test, y_proba[:, 1]))
-    except Exception:
+    except (ValueError, IndexError):
         roc_auc = 0.0
 
     # Calibrate IsolationForest decision scores on held-out Benign vs attack flows.
@@ -546,7 +546,7 @@ def train_models(
         json.dump(shap_summary, fh, indent=2)
 
     metadata: dict[str, Any] = {
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
         "data_source": source_desc,
         "classes": present_classes,
         "feature_columns": FEATURE_COLUMNS,
@@ -563,9 +563,9 @@ def train_models(
             "latency_per_1000_rows_ms": round(latency_per_1k_ms, 2),
             "estimated_flows_per_sec": round(throughput_fps, 1),
         },
-        "train_samples": int(len(X_train)),
-        "test_samples": int(len(X_test)),
-        "benign_train_samples": int(len(X_train_benign)),
+        "train_samples": len(X_train),
+        "test_samples": len(X_test),
+        "benign_train_samples": len(X_train_benign),
     }
     with meta_path.open("w", encoding="utf-8") as fh:
         json.dump(metadata, fh, indent=2)
